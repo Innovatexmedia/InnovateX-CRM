@@ -2616,6 +2616,7 @@
       "reminderRemoved": "리마인더가 삭제되었습니다",
       "cannotSend": "이 리마인더는 발송될 수 없습니다. 시간이 지났거나 방해 금지 시간에 걸립니다.",
       "retimeNote": "시간을 바꾸면 아직 발송되지 않은 모든 리마인더가 함께 이동합니다.",
+      "audienceNote": "새 태그는 아직 발송되지 않은 모든 리마인더에 적용됩니다.",
       "viewReport": "리포트 보기",
       "counts": "발송 {sent} · 전달 {delivered} · 읽음 {read} · 실패 {failed}",
       "reminderStatus": {

@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Bell, CalendarDays, ChevronDown, ChevronUp, Loader2, Moon, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -30,6 +29,7 @@ import {
   type EventFormData,
   type ReminderDraft,
 } from './reminder-editor';
+import { AudienceFields } from './audience-fields';
 
 const STEPS = ['event', 'audience', 'reminders', 'review'] as const;
 
@@ -291,42 +291,6 @@ function AudienceStep({
   setExcludeTagIds: (v: string[]) => void;
 }) {
   const t = useTranslations('EventCampaign.audience');
-  const [count, setCount] = useState<number | null>(null);
-
-  // Approximate "who matches right now" so the user can sanity-check the tags.
-  useEffect(() => {
-    let cancelled = false;
-    if (tagIds.length === 0) return;
-    (async () => {
-      const supabase = createClient();
-      const load = async (ids: string[]) => {
-        const out = new Set<string>();
-        if (ids.length === 0) return out;
-        for (let from = 0; from < 20_000; from += 1000) {
-          const { data: rows } = await supabase
-            .from('contact_tags')
-            .select('contact_id')
-            .in('tag_id', ids)
-            .order('contact_id', { ascending: true })
-            .range(from, from + 999);
-          for (const r of rows ?? []) out.add(r.contact_id as string);
-          if (!rows || rows.length < 1000) break;
-        }
-        return out;
-      };
-      const [inc, exc] = await Promise.all([load(tagIds), load(excludeTagIds)]);
-      if (cancelled) return;
-      setCount([...inc].filter((id) => !exc.has(id)).length);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [tagIds, excludeTagIds]);
-
-  const toggle = (list: string[], set: (v: string[]) => void, other: string[], setOther: (v: string[]) => void, id: string) => {
-    set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-    if (!list.includes(id) && other.includes(id)) setOther(other.filter((x) => x !== id));
-  };
 
   return (
     <section className="space-y-4">
@@ -334,53 +298,17 @@ function AudienceStep({
         <h2 className="text-xl font-bold text-foreground">{t('title')}</h2>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      {data.loading ? (
-        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-      ) : data.tags.length === 0 ? (
-        <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">{t('noTags')}</p>
-      ) : (
-        <div className="space-y-5 rounded-xl border border-border bg-card p-5">
-          <TagPicker label={t('include')} tags={data.tags} selected={tagIds} onToggle={(id) => toggle(tagIds, setTagIds, excludeTagIds, setExcludeTagIds, id)} />
-          <TagPicker label={t('exclude')} tags={data.tags} selected={excludeTagIds} onToggle={(id) => toggle(excludeTagIds, setExcludeTagIds, tagIds, setTagIds, id)} />
-          {tagIds.length > 0 && count !== null && <p className="text-sm font-medium text-foreground">{t('matching', { count })}</p>}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function TagPicker({
-  label,
-  tags,
-  selected,
-  onToggle,
-}: {
-  label: string;
-  tags: EventFormData['tags'];
-  selected: string[];
-  onToggle: (id: string) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <div className="flex flex-wrap gap-2">
-        {tags.map((tag) => {
-          const on = selected.includes(tag.id);
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => onToggle(tag.id)}
-              className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-                on ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-muted-foreground hover:border-primary/50'
-              }`}
-            >
-              {tag.name}
-            </button>
-          );
-        })}
+      <div className="rounded-xl border border-border bg-card p-5">
+        <AudienceFields
+          data={data}
+          value={{ include: tagIds, exclude: excludeTagIds }}
+          onChange={(v) => {
+            setTagIds(v.include);
+            setExcludeTagIds(v.exclude);
+          }}
+        />
       </div>
-    </div>
+    </section>
   );
 }
 

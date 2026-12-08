@@ -2616,6 +2616,7 @@
       "reminderRemoved": "Recordatorio quitado",
       "cannotSend": "Este recordatorio nunca se enviaría: su hora ya pasó o cae en horas de silencio.",
       "retimeNote": "Cambiar la hora mueve todos los recordatorios que aún no se enviaron.",
+      "audienceNote": "Las nuevas etiquetas se aplican a todos los recordatorios que aún no se enviaron.",
       "viewReport": "Ver informe",
       "counts": "Enviados {sent} · Entregados {delivered} · Leídos {read} · Fallidos {failed}",
       "reminderStatus": {

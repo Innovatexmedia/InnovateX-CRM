@@ -2616,6 +2616,7 @@
       "reminderRemoved": "Lembrete removido",
       "cannotSend": "Este lembrete nunca seria enviado: o horário já passou ou cai no horário de silêncio.",
       "retimeNote": "Alterar o horário move todos os lembretes que ainda não foram enviados.",
+      "audienceNote": "As novas tags valem para todos os lembretes que ainda não foram enviados.",
       "viewReport": "Ver relatório",
       "counts": "Enviados {sent} · Entregues {delivered} · Lidos {read} · Falhas {failed}",
       "reminderStatus": {

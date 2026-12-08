@@ -19,6 +19,7 @@ import {
   useEventFormData,
   type ReminderDraft,
 } from '@/components/events/reminder-editor';
+import { AudienceFields } from '@/components/events/audience-fields';
 import { CAMPAIGN_STATUS_STYLE, REMINDER_STATUS_STYLE } from '@/components/events/status';
 import {
   dateToIstInputs,
@@ -28,6 +29,7 @@ import {
   planReminder,
 } from '@/lib/events/schedule';
 import { eventContextOf } from '@/lib/events/context';
+import { pruneAudience, sameAudience } from '@/lib/events/audience';
 import type { EventCampaignRow, EventReminderRow } from '@/lib/events/types';
 
 interface BroadcastCounts {
@@ -293,6 +295,7 @@ export default function EventCampaignDetailPage() {
         open={editOpen}
         onOpenChange={setEditOpen}
         campaign={campaign}
+        data={data}
         busy={busy}
         onSave={async (payload) => {
           const ok = await patch({ action: 'update', ...payload }, t('detail.saved'));
@@ -338,12 +341,14 @@ function EditEventDialog({
   open,
   onOpenChange,
   campaign,
+  data,
   busy,
   onSave,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   campaign: EventCampaignRow;
+  data: ReturnType<typeof useEventFormData>;
   busy: boolean;
   onSave: (payload: Record<string, unknown>) => void;
 }) {
@@ -357,6 +362,15 @@ function EditEventDialog({
   const [quietEnabled, setQuietEnabled] = useState(campaign.quiet_enabled);
   const [quietFrom, setQuietFrom] = useState(campaign.quiet_from);
   const [quietTo, setQuietTo] = useState(campaign.quiet_to);
+  const saved = { include: campaign.audience_tag_ids, exclude: campaign.exclude_tag_ids };
+  const [picked, setPicked] = useState(saved);
+
+  // Until the tags have loaded we can't tell a deleted tag from a real one.
+  const tagsReady = !data.loading && !data.error;
+  const audience = tagsReady ? pruneAudience(picked, data.tags.map((x) => x.id)) : picked;
+  // Untouched tags are not sent, so they never block an unrelated edit.
+  const audienceChanged = !sameAudience(picked, saved);
+  const noAudience = tagsReady && audience.include.length === 0;
 
   const at = istToDate(date, time);
   const moved = at && at.getTime() !== new Date(campaign.event_at).getTime();
@@ -365,7 +379,7 @@ function EditEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('detail.editEvent')}</DialogTitle>
         </DialogHeader>
@@ -394,6 +408,11 @@ function EditEventDialog({
             {t('event.joinLink')}
             <input value={joinLink} placeholder="https://" onChange={(e) => setJoinLink(e.target.value)} className={inputClass} />
           </label>
+          <div className="space-y-3 rounded-lg border border-border p-3">
+            <AudienceFields data={data} value={audience} onChange={setPicked} />
+            {noAudience && <p className="text-xs text-amber-400">{t('audience.pickOne')}</p>}
+            {audienceChanged && <p className="text-xs text-amber-400">{t('detail.audienceNote')}</p>}
+          </div>
           <div className="space-y-2 rounded-lg border border-border p-3">
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input type="checkbox" checked={quietEnabled} onChange={(e) => setQuietEnabled(e.target.checked)} />
@@ -410,13 +429,14 @@ function EditEventDialog({
             {t('detail.close')}
           </Button>
           <Button
-            disabled={busy || !name.trim() || !at}
+            disabled={busy || !name.trim() || !at || (audienceChanged && noAudience)}
             onClick={() =>
               onSave({
                 name: name.trim(),
                 ...(moved ? { event_at: at?.toISOString() } : {}),
                 location,
                 join_link: joinLink,
+                ...(audienceChanged ? { audience_tag_ids: audience.include, exclude_tag_ids: audience.exclude } : {}),
                 ...(quietChanged ? { quiet: { enabled: quietEnabled, from: quietFrom, to: quietTo } } : {}),
               })
             }

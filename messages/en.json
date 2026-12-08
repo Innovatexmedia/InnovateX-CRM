@@ -2616,6 +2616,7 @@
       "reminderRemoved": "Reminder removed",
       "cannotSend": "This reminder could never send: its time has passed or it falls inside quiet hours.",
       "retimeNote": "Changing the time moves every reminder that has not gone out yet.",
+      "audienceNote": "The new tags apply to every reminder that has not gone out yet.",
       "viewReport": "View report",
       "counts": "Sent {sent} · Delivered {delivered} · Read {read} · Failed {failed}",
       "reminderStatus": {

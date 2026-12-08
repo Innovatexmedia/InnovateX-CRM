@@ -130,15 +130,16 @@ async function skip(admin: Admin, id: string, reason: EventSkipReason) {
 async function handleReminder(
   admin: Admin,
   reminder: EventReminderRow,
-  campaign: EventCampaignRow,
+  snapshot: EventCampaignRow,
 ): Promise<'queued' | 'skipped'> {
   // The campaign was read at the start of the run; the user may have
-  // paused or cancelled since. Re-check, and hand the reminder back
-  // (still 'scheduled', so Resume re-times it) rather than send.
+  // edited (e.g. changed the audience tags), paused or cancelled it since.
+  // Re-read and build from that. If it is no longer active, hand the
+  // reminder back (still 'scheduled', so Resume re-times it).
   const { data: fresh } = await admin
     .from('event_campaigns')
-    .select('status')
-    .eq('id', campaign.id)
+    .select('*')
+    .eq('id', snapshot.id)
     .maybeSingle();
   if (!fresh || fresh.status !== 'active') {
     await admin
@@ -148,6 +149,7 @@ async function handleReminder(
       .eq('status', 'processing');
     return 'skipped';
   }
+  const campaign = fresh as EventCampaignRow;
 
   const now = Date.now();
   const eventMs = new Date(campaign.event_at).getTime();
