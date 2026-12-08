@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { BLOCKED_MESSAGES, blockedPage, type AccountStatus } from '@/lib/account-status'
+
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
 
@@ -78,7 +80,8 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protected pages - redirect to login if not authenticated
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/settings', '/docs']
+  // Every page under app/(dashboard), plus /docs.
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/templates', '/team', '/notifications', '/settings', '/docs']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
@@ -95,7 +98,7 @@ export async function middleware(request: NextRequest) {
 
   // Account approval gate (migration 047). A signed-in user whose
   // account is `pending` (new signup, not yet approved by a
-  // platform admin) or `suspended` gets bounced off every
+  // platform admin), `paused` (subscription ended) or `suspended` gets bounced off every
   // protected page and dashboard-scoped API route to a dedicated
   // status page, rather than reaching the dashboard shell and
   // having every individual fetch 401/403 piecemeal.
@@ -106,10 +109,10 @@ export async function middleware(request: NextRequest) {
   // caller's own account status, and a platform admin must be able
   // to reach /admin even in the edge case their own account row
   // were ever anything but approved.
-  const approvalGatedPaths = [...protectedPaths, '/api/whatsapp/', '/api/account/', '/api/automations/', '/api/broadcasts/', '/api/contacts/', '/api/conversations/', '/api/events', '/api/flows/', '/api/ai/']
-  const isStatusPage =
-    request.nextUrl.pathname === '/account-pending' ||
-    request.nextUrl.pathname === '/account-suspended'
+  const approvalGatedPaths = [...protectedPaths, '/api/whatsapp/', '/api/account', '/api/automations', '/api/broadcasts', '/api/contacts', '/api/conversations', '/api/events', '/api/flows', '/api/ai/', '/api/quick-replies', '/api/settings']
+  const isStatusPage = ['/account-pending', '/account-paused', '/account-suspended'].includes(
+    request.nextUrl.pathname,
+  )
   const isAdminSurface = request.nextUrl.pathname.startsWith('/admin') ||
     request.nextUrl.pathname.startsWith('/api/admin')
 
@@ -148,18 +151,18 @@ export async function middleware(request: NextRequest) {
       approvalStatus = accountRow?.approval_status
     }
 
-    if (approvalStatus === 'pending' || approvalStatus === 'suspended') {
-      const isApiRoute = request.nextUrl.pathname.startsWith('/api/')
-      if (isApiRoute) {
+    const lockedTo = blockedPage(approvalStatus)
+    if (lockedTo) {
+      if (request.nextUrl.pathname.startsWith('/api/')) {
         return withRefreshedCookies(
           NextResponse.json(
-            { error: approvalStatus === 'pending' ? 'Account pending approval' : 'Account suspended' },
+            { error: BLOCKED_MESSAGES[approvalStatus as AccountStatus] },
             { status: 403 },
           ),
         )
       }
       const url = request.nextUrl.clone()
-      url.pathname = approvalStatus === 'pending' ? '/account-pending' : '/account-suspended'
+      url.pathname = lockedTo
       url.search = ''
       return withRefreshedCookies(NextResponse.redirect(url))
     }

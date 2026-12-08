@@ -13,12 +13,14 @@ import { NextResponse } from 'next/server'
 
 import { requirePlatformAdmin, NotPlatformAdminError } from '@/lib/admin/auth'
 import { supabaseAdmin } from '@/lib/admin/admin-client'
+import type { AccountStatus } from '@/lib/account-status'
 
 interface AccountRow {
   id: string
   name: string
   owner_user_id: string
-  approval_status: 'pending' | 'approved' | 'suspended'
+  approval_status: AccountStatus
+  paused_at: string | null
   created_at: string
   approved_at: string | null
   suspended_at: string | null
@@ -40,7 +42,7 @@ export async function GET() {
   const { data: accounts, error: accountsErr } = await db
     .from('accounts')
     .select(
-      'id, name, owner_user_id, approval_status, created_at, approved_at, suspended_at, suspended_reason',
+      'id, name, owner_user_id, approval_status, created_at, approved_at, suspended_at, suspended_reason, paused_at',
     )
     .order('created_at', { ascending: false })
 
@@ -85,7 +87,7 @@ export async function GET() {
     db.from('accounts').select('*', { count: 'exact', head: true }),
   ])
 
-  const statusCounts = { pending: 0, approved: 0, suspended: 0 }
+  const statusCounts = { pending: 0, approved: 0, paused: 0, suspended: 0 }
   for (const a of rows) {
     statusCounts[a.approval_status] += 1
   }
@@ -101,6 +103,7 @@ export async function GET() {
       approved_at: a.approved_at,
       suspended_at: a.suspended_at,
       suspended_reason: a.suspended_reason,
+      paused_at: a.paused_at,
     })),
     stats: {
       total_users: totalUsers ?? 0,

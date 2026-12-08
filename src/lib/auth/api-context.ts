@@ -33,6 +33,7 @@ import { supabaseAdmin } from '@/lib/flows/admin-client';
 import { findActiveKeyByHash, touchLastUsed } from '@/lib/api-keys/store';
 import { hashApiKey, looksLikeApiKey } from '@/lib/api-keys/keys';
 import { hasScope, type ApiScope } from '@/lib/api-keys/scopes';
+import { BLOCKED_MESSAGES, type AccountStatus } from '@/lib/account-status';
 import { forbidden, rateLimited, unauthorized } from '@/lib/api/v1/respond';
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
@@ -103,6 +104,17 @@ export async function requireApiKey(
 
   if (scope && !hasScope(row.scopes, scope)) {
     throw forbidden(`This API key is missing the '${scope}' scope`);
+  }
+
+  // A paused / suspended / unapproved account loses API access too.
+  const { data: account } = await supabaseAdmin()
+    .from('accounts')
+    .select('approval_status')
+    .eq('id', row.account_id)
+    .maybeSingle();
+  const blocked = BLOCKED_MESSAGES[account?.approval_status as AccountStatus];
+  if (blocked) {
+    throw forbidden(blocked);
   }
 
   touchLastUsed(row.id);

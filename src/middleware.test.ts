@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 //                      of the test is that these must survive onto whatever
 //                      response the middleware returns — including redirects.
 let mockUser: { id: string } | null = null;
+let accountStatus = "approved";
 let refreshedCookies: Array<{
   name: string;
   value: string;
@@ -39,7 +40,7 @@ vi.mock("@supabase/ssr", () => ({
         select: () => q,
         eq: () => q,
         maybeSingle: async () => ({
-          data: { account_id: "acct-1", approval_status: "approved" },
+          data: { account_id: "acct-1", approval_status: accountStatus },
         }),
       };
       return q;
@@ -54,6 +55,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
   mockUser = null;
+  accountStatus = "approved";
   refreshedCookies = [];
 });
 
@@ -131,5 +133,35 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     // No redirect — the normal NextResponse.next() already carries cookies.
     expect(res.headers.get("location")).toBeNull();
     expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+  });
+});
+
+describe("middleware — paused accounts", () => {
+  beforeEach(() => {
+    mockUser = { id: "user-1" };
+    accountStatus = "paused";
+  });
+
+  it.each(["/dashboard", "/inbox", "/team", "/templates", "/flows", "/agents", "/notifications"])(
+    "locks %s to the paused screen",
+    async (path) => {
+      const res = await middleware(new NextRequest(`https://app.test${path}`));
+      expect(res.headers.get("location")).toBe("https://app.test/account-paused");
+    },
+  );
+
+  it.each(["/api/quick-replies", "/api/automations", "/api/whatsapp/send"])(
+    "403s %s",
+    async (path) => {
+      const res = await middleware(new NextRequest(`https://app.test${path}`));
+      expect(res.status).toBe(403);
+    },
+  );
+
+  it("does not redirect the paused screen or the admin panel", async () => {
+    for (const path of ["/account-paused", "/admin"]) {
+      const res = await middleware(new NextRequest(`https://app.test${path}`));
+      expect(res.headers.get("location")).toBeNull();
+    }
   });
 });
