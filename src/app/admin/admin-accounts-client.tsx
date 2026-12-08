@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Undo2,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -55,17 +56,16 @@ const STATUS: Record<AccountStatus, { label: string; Icon: LucideIcon; text: str
 
 const FILTERS: Filter[] = ['all', 'pending', 'approved', 'paused', 'suspended']
 
-const DONE: Record<Action, string> = {
+const DONE: Record<Exclude<Action, 'reinstate'>, string> = {
   approve: 'Account approved',
   pause: 'Account paused',
   suspend: 'Account suspended',
-  reinstate: 'Account is active again',
 }
 
 const CONFIRM = {
   pause: {
     title: 'Pause this account?',
-    text: 'Everyone in this account can still log in, but will only see the "subscription ended" screen. No data is deleted. You can activate it again at any time.',
+    text: 'Everyone in this account can still log in, but will only see the "subscription ended" screen. No data is deleted. Use Renew to activate it again.',
     button: 'Pause account',
   },
   suspend: {
@@ -107,7 +107,8 @@ export function AdminAccountsClient() {
     load()
   }, [load])
 
-  const act = async (id: string, action: Action) => {
+  const act = async (account: AdminAccount, action: Action) => {
+    const { id, approval_status: from } = account
     setConfirm(null)
     setBusyId(id)
     try {
@@ -118,7 +119,9 @@ export function AdminAccountsClient() {
       })
       const payload = await res.json()
       if (!res.ok) throw new Error(payload.error || 'Update failed')
-      toast.success(DONE[action])
+      toast.success(
+        action !== 'reinstate' ? DONE[action] : from === 'paused' ? 'Subscription renewed, account is active' : 'Account unsuspended',
+      )
       await load()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Update failed')
@@ -242,7 +245,7 @@ export function AdminAccountsClient() {
                   <div className="flex items-center gap-2 md:w-56 md:justify-end">
                     {busy && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
                     {a.approval_status === 'pending' && (
-                      <Button size="sm" disabled={busy} onClick={() => act(a.id, 'approve')}>
+                      <Button size="sm" disabled={busy} onClick={() => act(a, 'approve')}>
                         <CircleCheck className="h-4 w-4" /> Approve
                       </Button>
                     )}
@@ -262,14 +265,25 @@ export function AdminAccountsClient() {
                         </Button>
                       </>
                     )}
-                    {(a.approval_status === 'paused' || a.approval_status === 'suspended') && (
+                    {a.approval_status === 'paused' && (
                       <Button
                         size="sm"
                         disabled={busy}
                         className="bg-emerald-600 text-white hover:bg-emerald-500"
-                        onClick={() => act(a.id, 'reinstate')}
+                        onClick={() => act(a, 'reinstate')}
                       >
-                        <PlayCircle className="h-4 w-4" /> Activate
+                        <PlayCircle className="h-4 w-4" /> Renew
+                      </Button>
+                    )}
+                    {a.approval_status === 'suspended' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        className="border-sky-500/40 text-sky-500 hover:bg-sky-500/10 hover:text-sky-500"
+                        onClick={() => act(a, 'reinstate')}
+                      >
+                        <Undo2 className="h-4 w-4" /> Unsuspend
                       </Button>
                     )}
                   </div>
@@ -298,7 +312,7 @@ export function AdminAccountsClient() {
                 </Button>
                 <Button
                   variant={confirm.action === 'suspend' ? 'destructive' : 'default'}
-                  onClick={() => act(confirm.account.id, confirm.action)}
+                  onClick={() => act(confirm.account, confirm.action)}
                 >
                   {CONFIRM[confirm.action].button}
                 </Button>
