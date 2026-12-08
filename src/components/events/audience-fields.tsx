@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Ban, CircleCheck, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createClient } from '@/lib/supabase/client';
 import { toggleAudienceTag, type AudienceTags } from '@/lib/events/audience';
@@ -12,10 +12,12 @@ export function AudienceFields({
   data,
   value,
   onChange,
+  includeError,
 }: {
   data: EventFormData;
   value: AudienceTags;
   onChange: (v: AudienceTags) => void;
+  includeError?: string;
 }) {
   const t = useTranslations('EventCampaign.audience');
   const { include: tagIds, exclude: excludeTagIds } = value;
@@ -57,14 +59,17 @@ export function AudienceFields({
     return <p className="text-muted-foreground text-sm">{t('noTags')}</p>;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <TagPicker
+        tone="include"
         label={t('include')}
+        error={includeError}
         tags={data.tags}
         selected={tagIds}
         onToggle={(id) => onChange(toggleAudienceTag(value, 'include', id))}
       />
       <TagPicker
+        tone="exclude"
         label={t('exclude')}
         tags={data.tags}
         selected={excludeTagIds}
@@ -79,20 +84,52 @@ export function AudienceFields({
   );
 }
 
+const TONES = {
+  include: {
+    Icon: CircleCheck,
+    box: 'border-emerald-500/40 bg-emerald-500/5',
+    title: 'text-emerald-500',
+    on: 'border-emerald-500 bg-emerald-500/20 text-foreground',
+    off: 'hover:border-emerald-500/60',
+  },
+  exclude: {
+    Icon: Ban,
+    box: 'border-red-500/40 bg-red-500/5',
+    title: 'text-red-500',
+    on: 'border-red-500 bg-red-500/20 text-foreground',
+    off: 'hover:border-red-500/60',
+  },
+};
+
+/** One tag list. Colour and icon tell "send to" apart from "skip" at a glance. */
 function TagPicker({
+  tone,
   label,
   tags,
   selected,
   onToggle,
+  error,
 }: {
+  tone: keyof typeof TONES;
   label: string;
   tags: EventFormData['tags'];
   selected: string[];
   onToggle: (id: string) => void;
+  error?: string;
 }) {
+  const { Icon, ...style } = TONES[tone];
   return (
-    <div className="space-y-2">
-      <p className="text-muted-foreground text-sm">{label}</p>
+    <div
+      role="group"
+      aria-label={label}
+      className={`space-y-3 rounded-lg border p-3 ${style.box}`}
+    >
+      <p
+        className={`flex items-center gap-2 text-sm font-semibold ${style.title}`}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        {label}
+      </p>
       <div className="flex flex-wrap gap-2">
         {tags.map((tag) => {
           const on = selected.includes(tag.id);
@@ -100,18 +137,21 @@ function TagPicker({
             <button
               key={tag.id}
               type="button"
+              aria-pressed={on}
               onClick={() => onToggle(tag.id)}
-              className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
                 on
-                  ? 'border-primary bg-primary/15 text-foreground'
-                  : 'border-border text-muted-foreground hover:border-primary/50'
+                  ? style.on
+                  : `border-border text-muted-foreground ${style.off}`
               }`}
             >
+              {on && <Icon className={`h-3.5 w-3.5 ${style.title}`} />}
               {tag.name}
             </button>
           );
         })}
       </div>
+      {error && <p className="text-xs text-amber-400">{error}</p>}
     </div>
   );
 }

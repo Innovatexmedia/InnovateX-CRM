@@ -408,11 +408,13 @@ function EditEventDialog({
             {t('event.joinLink')}
             <input value={joinLink} placeholder="https://" onChange={(e) => setJoinLink(e.target.value)} className={inputClass} />
           </label>
-          <div className="space-y-3 rounded-lg border border-border p-3">
-            <AudienceFields data={data} value={audience} onChange={setPicked} />
-            {noAudience && <p className="text-xs text-amber-400">{t('audience.pickOne')}</p>}
-            {audienceChanged && <p className="text-xs text-amber-400">{t('detail.audienceNote')}</p>}
-          </div>
+          <AudienceFields
+            data={data}
+            value={audience}
+            onChange={setPicked}
+            includeError={noAudience ? t('audience.pickOne') : undefined}
+          />
+          {audienceChanged && <p className="text-xs text-amber-400">{t('detail.audienceNote')}</p>}
           <div className="space-y-2 rounded-lg border border-border p-3">
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input type="checkbox" checked={quietEnabled} onChange={(e) => setQuietEnabled(e.target.checked)} />
