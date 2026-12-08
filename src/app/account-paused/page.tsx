@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, LogOut, Mail, MessageCircle, PauseCircle, RefreshCw, ShieldCheck } from 'lucide-react'
+import { Loader2, LogOut, Mail, MessageCircle, PauseCircle, RefreshCw, Headset } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AuthBrand } from '@/components/auth/auth-brand'
@@ -92,8 +92,8 @@ export default function AccountPausedPage() {
             </p>
 
             <p className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-foreground">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
-              Your contacts, chats and campaigns are safe.
+              <Headset className="h-4 w-4 shrink-0 text-emerald-500" />
+              Connect your InnovateX admin to continue.
             </p>
 
             <div className="mt-6 space-y-2.5">
@@ -114,9 +114,6 @@ export default function AccountPausedPage() {
                 >
                   <Mail className="h-4 w-4" /> Email your admin
                 </a>
-              )}
-              {!SUPPORT_WHATSAPP && !SUPPORT_EMAIL && (
-                <p className="text-sm font-medium text-foreground">Please contact your InnovateX admin to renew.</p>
               )}
               <button type="button" onClick={() => void check(true)} disabled={checking} className={secondaryButton}>
                 {checking ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

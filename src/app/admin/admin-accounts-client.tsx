@@ -65,7 +65,7 @@ const DONE: Record<Exclude<Action, 'reinstate'>, string> = {
 const CONFIRM = {
   pause: {
     title: 'Pause this account?',
-    text: 'Everyone in this account can still log in, but will only see the "subscription ended" screen. No data is deleted. Use Renew to activate it again.',
+    text: 'Everyone in this account can still log in, but will only see the "subscription ended" screen. No data is deleted. Use Unpause to restore access.',
     button: 'Pause account',
   },
   suspend: {
@@ -120,7 +120,7 @@ export function AdminAccountsClient() {
       const payload = await res.json()
       if (!res.ok) throw new Error(payload.error || 'Update failed')
       toast.success(
-        action !== 'reinstate' ? DONE[action] : from === 'paused' ? 'Subscription renewed, account is active' : 'Account unsuspended',
+        action !== 'reinstate' ? DONE[action] : from === 'paused' ? 'Account unpaused' : 'Account unsuspended',
       )
       await load()
     } catch (err) {
@@ -272,7 +272,7 @@ export function AdminAccountsClient() {
                         className="bg-emerald-600 text-white hover:bg-emerald-500"
                         onClick={() => act(a, 'reinstate')}
                       >
-                        <PlayCircle className="h-4 w-4" /> Renew
+                        <PlayCircle className="h-4 w-4" /> Unpause
                       </Button>
                     )}
                     {a.approval_status === 'suspended' && (
