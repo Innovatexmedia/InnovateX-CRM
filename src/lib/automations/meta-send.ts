@@ -49,6 +49,8 @@ interface SendTemplateArgs {
   templateName: string
   language?: string
   params?: string[]
+  /** Overrides the template's stored header media link for this send. */
+  headerMediaUrl?: string
 }
 
 export async function engineSendText(args: SendTextArgs): Promise<{ whatsapp_message_id: string }> {
@@ -186,6 +188,9 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
         // the row; `params` still supplies the body variables.
         template: templateRow ?? undefined,
         params: input.params,
+        messageParams: input.headerMediaUrl
+          ? { headerMediaUrl: input.headerMediaUrl }
+          : undefined,
       })
       return r.messageId
     }

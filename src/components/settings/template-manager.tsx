@@ -12,6 +12,7 @@ import {
   Pencil,
   RotateCcw,
   Upload,
+  ImageIcon,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -158,6 +159,13 @@ export function TemplateManager() {
   // Resumable-Upload handle.
   const [uploadingHeader, setUploadingHeader] = useState(false);
   const headerFileRef = useRef<HTMLInputElement>(null);
+  // "Media" dialog: change the send-time header media of an existing
+  // (typically synced) template without resubmitting it to Meta.
+  const [mediaTemplate, setMediaTemplate] = useState<MessageTemplate | null>(null);
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [savingMedia, setSavingMedia] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const mediaFileRef = useRef<HTMLInputElement>(null);
 
   // Body variable indices — `[1, 2, 3]` for "{{1}} {{2}} {{3}}". We
   // re-run the extractor on every render to keep the sample-value rows
@@ -493,6 +501,66 @@ export function TemplateManager() {
     document: 'toastInvalidDocument',
   } as const;
 
+  function openMedia(template: MessageTemplate) {
+    setMediaTemplate(template);
+    setMediaUrl(template.header_media_url ?? '');
+  }
+
+  async function handleMediaDialogFile(file: File, kind: MediaHeaderKind) {
+    if (!MEDIA_HEADER_SPECS[kind].mimeTypes.includes(file.type)) {
+      toast.error(t(invalidTypeKey[kind]));
+      return;
+    }
+    const maxBytes = MEDIA_MAX_BYTES_BY_KIND[kind];
+    if (file.size > maxBytes) {
+      toast.error(
+        t('toastMediaTooLarge', {
+          size: (file.size / 1024 / 1024).toFixed(1),
+          max: Math.round(maxBytes / 1024 / 1024),
+        }),
+      );
+      return;
+    }
+    setUploadingMedia(true);
+    try {
+      const { publicUrl } = await uploadAccountMedia('chat-media', file);
+      setMediaUrl(publicUrl);
+      toast.success(t('toastUploadSuccess'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('toastUploadFailed'));
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
+
+  async function saveMedia() {
+    if (!mediaTemplate) return;
+    const value = mediaUrl.trim();
+    if (!/^https?:\/\//i.test(value)) {
+      toast.error(t('mediaInvalid'));
+      return;
+    }
+    setSavingMedia(true);
+    try {
+      const res = await fetch(`/api/whatsapp/templates/${mediaTemplate.id}/media`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ header_media_url: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || t('toastUploadFailed'));
+      setTemplates((prev) =>
+        prev.map((x) => (x.id === mediaTemplate.id ? { ...x, header_media_url: value } : x)),
+      );
+      toast.success(t('mediaSaved'));
+      setMediaTemplate(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('toastUploadFailed'));
+    } finally {
+      setSavingMedia(false);
+    }
+  }
+
   async function handleHeaderMediaFile(file: File, kind: MediaHeaderKind) {
     if (!MEDIA_HEADER_SPECS[kind].mimeTypes.includes(file.type)) {
       toast.error(t(invalidTypeKey[kind]));
@@ -575,6 +643,11 @@ export function TemplateManager() {
                       <Badge className={`text-xs border ${status.classes}`}>
                         {status.label}
                       </Badge>
+                      {isMediaHeaderKind(template.header_type) && !template.header_media_url && (
+                        <Badge className="text-xs border border-amber-500/40 bg-amber-500/10 text-amber-500">
+                          {t('mediaMissingBadge')}
+                        </Badge>
+                      )}
                       {template.language && (
                         <span className="text-xs text-muted-foreground uppercase">
                           {template.language}
@@ -613,6 +686,19 @@ export function TemplateManager() {
                     )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0 ml-2">
+                    {isMediaHeaderKind(template.header_type) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openMedia(template)}
+                        title={t('mediaTitle')}
+                        aria-label={t('mediaTitle')}
+                        className="text-muted-foreground hover:text-primary hover:bg-primary/10 h-8 px-2"
+                      >
+                        <ImageIcon className="size-3.5" />
+                        {t('mediaButton')}
+                      </Button>
+                    )}
                     {statusKey === 'APPROVED' && (
                       <Button
                         variant="ghost"
@@ -669,6 +755,76 @@ export function TemplateManager() {
           })}
         </div>
       )}
+
+      <Dialog
+        open={mediaTemplate !== null}
+        onOpenChange={(open) => {
+          if (!open) setMediaTemplate(null);
+        }}
+      >
+        <DialogContent className="bg-popover border-border sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-popover-foreground">{t('mediaDialogTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('mediaDialogDesc', { kind: mediaTemplate?.header_type ?? '' })}
+            </DialogDescription>
+          </DialogHeader>
+          {mediaTemplate && isMediaHeaderKind(mediaTemplate.header_type) && (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label>{t('mediaUrlLabel')}</Label>
+                <Input
+                  type="url"
+                  value={mediaUrl}
+                  onChange={(e) => setMediaUrl(e.target.value)}
+                  placeholder={t('mediaUrlPlaceholder')}
+                />
+              </div>
+              <input
+                ref={mediaFileRef}
+                type="file"
+                accept={MEDIA_HEADER_SPECS[mediaTemplate.header_type].mimeTypes.join(',')}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file && isMediaHeaderKind(mediaTemplate.header_type)) {
+                    void handleMediaDialogFile(file, mediaTemplate.header_type);
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={uploadingMedia}
+                onClick={() => mediaFileRef.current?.click()}
+              >
+                {uploadingMedia ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Upload className="size-4" />
+                )}
+                {t('mediaUpload')}
+              </Button>
+              {mediaTemplate.header_type === 'image' && /^https?:\/\//i.test(mediaUrl.trim()) && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={mediaUrl.trim()}
+                  alt=""
+                  className="max-h-40 rounded-lg border border-border object-contain"
+                />
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={saveMedia} disabled={savingMedia || uploadingMedia}>
+              {savingMedia && <Loader2 className="size-4 animate-spin" />}
+              {t('mediaSave')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={dialogOpen}

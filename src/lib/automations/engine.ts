@@ -536,6 +536,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         templateName: cfg.template_name,
         language: cfg.language,
         params,
+        headerMediaUrl: cfg.header_media_url?.trim() || undefined,
       })
       return `template sent via Meta (${whatsapp_message_id})`
     }

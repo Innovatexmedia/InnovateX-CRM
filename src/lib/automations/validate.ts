@@ -73,6 +73,9 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
       if (!nonEmpty(c.template_name)) {
         issues.push({ path: `${path}.template_name`, message: 'template name is required' })
       }
+      if (nonEmpty(c.header_media_url) && !/^https?:\/\/\S+$/i.test(String(c.header_media_url).trim())) {
+        issues.push({ path: `${path}.header_media_url`, message: 'header media must be an http(s) link' })
+      }
       break
     case 'add_tag':
     case 'remove_tag':

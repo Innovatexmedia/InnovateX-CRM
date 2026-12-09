@@ -7,6 +7,7 @@ import {
 } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
+import { resolveSyncedHeaderMediaUrl } from '@/lib/whatsapp/template-sync-media'
 import type { TemplateButton, TemplateSampleValues } from '@/types'
 
 /**
@@ -241,7 +242,7 @@ export async function POST() {
 
       const { data: existing, error: lookupErr } = await supabase
         .from('message_templates')
-        .select('id')
+        .select('id, header_media_url')
         .eq('account_id', accountId)
         .eq('name', t.name)
         .eq('language', t.language)
@@ -256,10 +257,24 @@ export async function POST() {
         continue
       }
 
+      // Meta returns the approved media sample for media-header templates;
+      // use it as the send-time link so a template created in Business
+      // Manager is sendable straight after sync. Media the user already set
+      // in the CRM is left untouched (the column is omitted from the UPDATE).
+      const syncedMediaUrl = resolveSyncedHeaderMediaUrl({
+        headerType,
+        metaSample: header?.example?.header_handle?.[0],
+        existingUrl: existing?.header_media_url,
+      })
+
+      const writeRow: typeof row & { header_media_url?: string } = syncedMediaUrl
+        ? { ...row, header_media_url: syncedMediaUrl }
+        : row
+
       if (existing?.id) {
         const { error: updErr } = await supabase
           .from('message_templates')
-          .update(row)
+          .update(writeRow)
           .eq('id', existing.id)
         if (updErr) {
           errors.push({
@@ -273,7 +288,7 @@ export async function POST() {
       } else {
         const { error: insErr } = await supabase
           .from('message_templates')
-          .insert(row)
+          .insert(writeRow)
         if (insErr) {
           errors.push({
             name: t.name,

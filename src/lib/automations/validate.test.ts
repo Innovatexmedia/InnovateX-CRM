@@ -42,6 +42,15 @@ describe("validateStepsForActivation", () => {
     ]);
   });
 
+  it("accepts an http(s) header media override on send_template and rejects other values", () => {
+    const issues = validateStepsForActivation([
+      { step_type: "send_template", step_config: { template_name: "a", header_media_url: "https://x.com/a.jpg" } },
+      { step_type: "send_template", step_config: { template_name: "a", header_media_url: "" } },
+      { step_type: "send_template", step_config: { template_name: "a", header_media_url: "ftp://x.com/a.jpg" } },
+    ]);
+    expect(issues.map((i) => i.path)).toEqual(["steps[2].header_media_url"]);
+  });
+
   it("checks wait amount and unit boundaries", () => {
     const issues = validateStepsForActivation([
       { step_type: "wait", step_config: { amount: 0, unit: "minutes" } },

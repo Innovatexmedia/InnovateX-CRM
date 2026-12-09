@@ -658,6 +658,8 @@ export interface SendTemplateStepConfig {
   variables?: Record<string, string>;
   /** Used when a variable renders empty for a contact: "1" -> "there". */
   fallbacks?: Record<string, string>;
+  /** Overrides the template's stored IMAGE/VIDEO/DOCUMENT header media link for this step. */
+  header_media_url?: string;
 }
 
 export interface TagStepConfig {

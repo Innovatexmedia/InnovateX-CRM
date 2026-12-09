@@ -72,6 +72,7 @@ import {
 import { interactivePayloadPreviewText } from "@/lib/whatsapp/interactive"
 import { createClient } from "@/lib/supabase/client"
 import { extractVariableIndices } from "@/lib/whatsapp/template-validators"
+import { isMediaHeaderKind } from "@/lib/whatsapp/media-header-types"
 import {
   childPath,
   insertAt,
@@ -655,6 +656,7 @@ function SendTemplateFields({
   language,
   variables,
   fallbacks,
+  headerMediaUrl,
   onChange,
   t,
 }: {
@@ -662,6 +664,7 @@ function SendTemplateFields({
   language: string
   variables: Record<string, string>
   fallbacks: Record<string, string>
+  headerMediaUrl: string
   onChange: (patch: Record<string, unknown>) => void
   t: ReturnType<typeof useTranslations>
 }) {
@@ -770,6 +773,23 @@ function SendTemplateFields({
           )}
         </select>
       </FieldBlock>
+
+      {selected && isMediaHeaderKind(selected.header_type) && (
+        <FieldBlock label={t("templates.headerMediaLabel", { kind: selected.header_type })}>
+          <Input
+            type="url"
+            value={headerMediaUrl}
+            onChange={(e) => onChange({ header_media_url: e.target.value })}
+            placeholder={selected.header_media_url || t("templates.headerMediaPlaceholder")}
+            className="bg-muted text-foreground"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {selected.header_media_url
+              ? t("templates.headerMediaHint")
+              : t("templates.headerMediaMissing")}
+          </p>
+        </FieldBlock>
+      )}
 
       {selected && indices.length > 0 && (
         <div className="mt-3 space-y-2 rounded-md border border-border p-2">
@@ -2224,6 +2244,7 @@ function StepEditor({
           language={(cfg.language as string) ?? ""}
           variables={(cfg.variables as Record<string, string> | undefined) ?? {}}
           fallbacks={(cfg.fallbacks as Record<string, string> | undefined) ?? {}}
+          headerMediaUrl={(cfg.header_media_url as string | undefined) ?? ""}
           onChange={(patch) => set(patch)}
           t={t}
         />
