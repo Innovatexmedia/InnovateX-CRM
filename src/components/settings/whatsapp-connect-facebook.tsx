@@ -172,6 +172,12 @@ export function WhatsAppConnectFacebook({
 
       if (res.ok && payload.success) {
         toast.success(t('fbConnected'));
+        // Business app number: contacts + chat history import was asked of
+        // Meta (within its 24h window). Say so, or flag it for a retry.
+        if (payload.coexistence) {
+          if (payload.coexistence.error) toast.warning(t('fbCoexSyncFailed'));
+          else toast.info(t('fbCoexStarted'));
+        }
         await onConnectedRef.current();
         return;
       }
@@ -263,7 +269,14 @@ export function WhatsAppConnectFacebook({
         config_id: ES_CONFIG_ID,
         response_type: 'code',
         override_default_response_type: true,
-        extras: { setup: {} },
+        // Coexistence: let the customer onboard a number that is already on
+        // the WhatsApp Business app (Meta error #3441072 otherwise). This
+        // config runs Embedded Signup v4, where sessionInfoVersion is 3.
+        extras: {
+          setup: {},
+          featureType: 'whatsapp_business_app_onboarding',
+          sessionInfoVersion: '3',
+        },
       },
     );
   }

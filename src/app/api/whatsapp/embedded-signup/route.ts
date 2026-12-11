@@ -23,9 +23,11 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import {
+  COEXISTENCE_FINISH_EVENT,
   parseEmbeddedSignupRequest,
   SKIP_REGISTER_EVENTS,
 } from '@/lib/whatsapp/embedded-signup'
+import { runCoexistenceSync } from '@/lib/whatsapp/coexistence-sync'
 import {
   generateRegistrationPin,
   getEmbeddedSignupServerEnv,
@@ -224,6 +226,7 @@ export async function POST(request: Request) {
       .maybeSingle()
 
     const skipRegister = SKIP_REGISTER_EVENTS.has(event)
+    const isCoexistence = event === COEXISTENCE_FINISH_EVENT
     let pinUsed: string | null = null
     let registeredAt: string | null = null
     let registrationError: string | null = null
@@ -288,6 +291,24 @@ export async function POST(request: Request) {
       connected_via: 'embedded_signup',
       updated_at: now,
     }
+    // Business app (coexistence) onboarding starts a fresh 24h sync window.
+    // These columns come from migration 054 and are only written for a
+    // coexistence connect, so a normal connect keeps working even if the
+    // migration has not been applied yet.
+    if (isCoexistence) {
+      Object.assign(baseRow, {
+        is_coexistence: true,
+        coexistence_onboarded_at: now,
+        coexistence_contacts_request_id: null,
+        coexistence_contacts_requested_at: null,
+        coexistence_history_request_id: null,
+        coexistence_history_requested_at: null,
+        coexistence_history_status: null,
+        coexistence_history_progress: null,
+        coexistence_sync_error: null,
+        coexistence_disconnect_reason: null,
+      })
+    }
     if (pinUsed) {
       try {
         baseRow.two_step_pin = encrypt(pinUsed)
@@ -315,6 +336,15 @@ export async function POST(request: Request) {
       }
     }
 
+    // A normal connect replaces any earlier coexistence connection on this
+    // account. Best-effort: ignored if migration 054 is not applied yet.
+    if (!isCoexistence) {
+      await supabase
+        .from('whatsapp_config')
+        .update({ is_coexistence: false, coexistence_disconnect_reason: null, coexistence_sync_error: null })
+        .eq('account_id', accountId)
+    }
+
     if (registrationError) {
       return NextResponse.json({
         success: false,
@@ -327,11 +357,27 @@ export async function POST(request: Request) {
       })
     }
 
+    // Business app number: ask Meta for the app's contacts and chat
+    // history now. They must be requested within 24h of onboarding or
+    // Meta disconnects the number, and each can run only once. A failure
+    // does not undo the connection — Settings shows it with a retry.
+    let coexistence: Awaited<ReturnType<typeof runCoexistenceSync>> | null = null
+    if (isCoexistence) {
+      coexistence = await runCoexistenceSync({
+        db: supabase,
+        accountId,
+        phoneNumberId,
+        accessToken,
+        state: { onboardedAt: now, contactsRequestedAt: null, historyRequestedAt: null },
+      })
+    }
+
     return NextResponse.json({
       success: true,
       saved: true,
       registered: true,
       registration_skipped: skipRegister,
+      coexistence,
       phone_info: phoneInfo,
     })
   } catch (error) {

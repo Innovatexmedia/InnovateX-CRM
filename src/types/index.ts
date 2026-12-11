@@ -250,6 +250,12 @@ export interface Message {
    * Null on every row written before migration 039.
    */
   media_type?: string | null;
+  /**
+   * Set when the row did not originate in the CRM: 'business_app' (typed on
+   * the phone, echoed by Meta) or 'history_sync' (imported chat history).
+   * Migration 054.
+   */
+  source?: 'business_app' | 'history_sync' | null;
   template_name?: string;
   message_id?: string;
   status: MessageStatus;
@@ -337,6 +343,9 @@ export interface WhatsAppConfig {
   /** 'manual' (Settings form) or 'embedded_signup' (Connect with Facebook);
    *  NULL on rows that predate migration 052. */
   connected_via?: 'manual' | 'embedded_signup' | null;
+  /** True when the number is shared with the WhatsApp Business app
+   *  (Coexistence). Migration 054. */
+  is_coexistence?: boolean;
 }
 
 // Raw Meta status enum. We persist this verbatim from Meta (sync + webhook)

@@ -29,6 +29,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { WhatsAppBusinessProfile } from '@/components/settings/whatsapp-business-profile';
 import { WhatsAppNumberDetails } from '@/components/settings/whatsapp-number-details';
+import { WhatsAppCoexistencePanel } from '@/components/settings/whatsapp-coexistence-panel';
 import {
   Dialog,
   DialogContent,
@@ -727,6 +728,10 @@ export function WhatsAppConfig() {
           )}
           {connectionStatus !== 'connected' && statusMeta && renderMetaDetails(statusMeta)}
         </Alert>
+        )}
+
+        {config && canEditSettings && config.connected_via === 'embedded_signup' && (
+          <WhatsAppCoexistencePanel />
         )}
 
         {/* Registration Status — the "is it actually live?" check.

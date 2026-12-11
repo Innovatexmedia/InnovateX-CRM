@@ -300,6 +300,47 @@ export async function subscribeWabaToApp(
   }
 }
 
+export type SmbAppDataSyncType = 'smb_app_state_sync' | 'history'
+
+export interface RequestSmbAppDataArgs {
+  phoneNumberId: string
+  accessToken: string
+  /** `smb_app_state_sync` imports the Business app's contacts, `history`
+   *  imports the chat history. Each can be requested ONCE per onboarding. */
+  syncType: SmbAppDataSyncType
+}
+
+/**
+ * WhatsApp Business app coexistence: ask Meta to send the Business app's
+ * contacts or chat history to our webhook (`smb_app_state_sync` /
+ * `history` fields).
+ *
+ *   POST /{phone_number_id}/smb_app_data  { messaging_product, sync_type }
+ *
+ * Must be called within 24 hours of onboarding or Meta disconnects the
+ * number, and each sync type can run only once (a repeat needs the
+ * customer to offboard and run Embedded Signup again). Meta's success
+ * response is just a `request_id`; the data itself arrives on the webhook.
+ */
+export async function requestSmbAppData(
+  args: RequestSmbAppDataArgs
+): Promise<{ requestId: string | null }> {
+  const { phoneNumberId, accessToken, syncType } = args
+  const response = await fetch(`${META_API_BASE}/${phoneNumberId}/smb_app_data`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ messaging_product: 'whatsapp', sync_type: syncType }),
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = (await response.json().catch(() => ({}))) as { request_id?: unknown }
+  return { requestId: typeof data.request_id === 'string' ? data.request_id : null }
+}
+
 export interface ExchangeEmbeddedSignupCodeArgs {
   /** Meta App ID of the Tech Provider app that ran the popup. */
   appId: string

@@ -22,20 +22,17 @@ import { isNumericMetaId } from './waba-pairing'
  *  version pinned in `meta-api.ts`. */
 export const FB_SDK_VERSION = 'v26.0'
 
+/** The customer onboarded an existing WhatsApp Business app number
+ *  (coexistence). Meta registers it itself — we must NOT call /register
+ *  for these — and the contacts / history syncs are owed within 24h. */
+export const COEXISTENCE_FINISH_EVENT = 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
+
 /** `event` values Meta sends when the customer finished the flow. */
-const FINISH_EVENTS = new Set([
-  'FINISH',
-  // The customer onboarded an existing WhatsApp Business app number
-  // (coexistence). Meta registers it itself — we must NOT call
-  // /register for these.
-  'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
-])
+const FINISH_EVENTS = new Set(['FINISH', COEXISTENCE_FINISH_EVENT])
 
 /** Finished events for which the number is already live on Meta's side,
  *  so `/register` (and a PIN) is skipped. */
-export const SKIP_REGISTER_EVENTS: ReadonlySet<string> = new Set([
-  'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
-])
+export const SKIP_REGISTER_EVENTS: ReadonlySet<string> = new Set([COEXISTENCE_FINISH_EVENT])
 
 export interface EmbeddedSignupSession {
   phoneNumberId: string
